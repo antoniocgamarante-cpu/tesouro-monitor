@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: Verificar taxas no Lovable
         run: |
-          RESPONSE=$(curl -s -X POST "https://teouroguide.lovable.app/check-rates" \
+          RESPONSE=$(curl -s -X POST "https://tesouroguide.lovable.app/check-rates" \
             -H "Authorization: Bearer ${{ secrets.CHECK_RATES_API_TOKEN }}" \
             -H "Content-Type: application/json" \
             -d '{
