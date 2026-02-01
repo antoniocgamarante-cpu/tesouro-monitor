@@ -2,8 +2,6 @@ name: Test Supabase Endpoint
 
 on:
   workflow_dispatch:  # Permite rodar manualmente no GitHub
-  # schedule:           # Descomente depois para cron real
-  #   - cron: '*/15 * * * *'  # a cada 15 min (para teste, use manual)
 
 jobs:
   test:
@@ -15,13 +13,13 @@ jobs:
           RESPONSE=$(curl -s -X POST \
             -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
             -H "Content-Type: application/json" \
-            https://xxwjzvlfotkkzntkicpk.supabase.co/functions/v1/check-alerts \
-            -d '{}')  # body vazio ou JSON {} se precisar
+            ${{ secrets.CHECK_RATES_API_TOKEN }} \
+            -d '{}')
 
           echo "Resposta completa:"
           echo "$RESPONSE"
 
-          # Parse simples para ver se triggered
+          # Parse simples para ver se triggered (jq já vem instalado no runner)
           TRIGGERED=$(echo "$RESPONSE" | jq -r '.triggered // false')
 
           if [ "$TRIGGERED" = "true" ]; then
