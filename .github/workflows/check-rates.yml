@@ -19,8 +19,8 @@ jobs:
               "targets": [
                 {
                   "bondType": "ipca",
-                  "maturityYear": "2040",
-                  "targetRate": 7.1,
+                  "maturityYear": "2029",
+                  "targetRate": 7.0,
                   "condition": "above"
                 }
               ]
