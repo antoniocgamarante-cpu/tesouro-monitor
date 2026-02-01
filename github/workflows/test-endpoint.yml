@@ -27,4 +27,5 @@ jobs:
             echo "$RESPONSE" | jq -r '.messages[]'
           else
             echo "Nenhum alerta disparado."
+            # Test
           fi
