@@ -1,0 +1,32 @@
+name: Test Supabase Endpoint
+
+on:
+  workflow_dispatch:  # Permite rodar manualmente no GitHub
+  # schedule:           # Descomente depois para cron real
+  #   - cron: '*/15 * * * *'  # a cada 15 min (para teste, use manual)
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Call Supabase Edge Function
+        run: |
+          RESPONSE=$(curl -s -X POST \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Content-Type: application/json" \
+            https://xxwjzvlfotkkzntkicpk.supabase.co/functions/v1/check-alerts \
+            -d '{}')  # body vazio ou JSON {} se precisar
+
+          echo "Resposta completa:"
+          echo "$RESPONSE"
+
+          # Parse simples para ver se triggered
+          TRIGGERED=$(echo "$RESPONSE" | jq -r '.triggered // false')
+
+          if [ "$TRIGGERED" = "true" ]; then
+            echo "ALERTA DISPARADO! Mensagens:"
+            echo "$RESPONSE" | jq -r '.messages[]'
+          else
+            echo "Nenhum alerta disparado."
+          fi
