@@ -1,0 +1,33 @@
+name: Tesouro Direto Monitor
+
+on:
+  schedule:
+    # Executa a cada 1 hora
+    - cron: "0 * * * *"
+  workflow_dispatch: # permite rodar manualmente
+
+jobs:
+  check-rates:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Chamar endpoint do Lovable
+        run: |
+          RESPONSE=$(curl -s -X POST "https://tesouroguide.lovable.app/check-rates" \
+            -H "Authorization: Bearer ${{ secrets.CHECK_RATES_API_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "targets": [
+                {
+                  "bondType": "ipca",
+                  "maturityYear": "2035",
+                  "targetRate": 7.5,
+                  "condition": "above"
+                }
+              ]
+            }')
+
+          echo "Resposta:"
+          echo "$RESPONSE"
+
+          echo "$RESPONSE" | grep -q '"triggered":true' && echo "🚨 ALERTA DISPARADO 🚨"
