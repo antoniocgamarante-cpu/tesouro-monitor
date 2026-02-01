@@ -2,18 +2,17 @@ name: Tesouro Direto Monitor
 
 on:
   schedule:
-    # Executa a cada 1 hora
     - cron: "0 * * * *"
-  workflow_dispatch: # permite rodar manualmente
+  workflow_dispatch:
 
 jobs:
   check-rates:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Chamar endpoint do Lovable
+      - name: Verificar taxas no Lovable
         run: |
-          RESPONSE=$(curl -s -X POST "https://tesouroguide.lovable.app/check-rates" \
+          RESPONSE=$(curl -s -X POST "https://teouroguide.lovable.app/check-rates" \
             -H "Authorization: Bearer ${{ secrets.CHECK_RATES_API_TOKEN }}" \
             -H "Content-Type: application/json" \
             -d '{
@@ -27,7 +26,17 @@ jobs:
               ]
             }')
 
-          echo "Resposta:"
+          echo "Resposta do Lovable:"
           echo "$RESPONSE"
 
-          echo "$RESPONSE" | grep -q '"triggered":true' && echo "🚨 ALERTA DISPARADO 🚨"
+          TRIGGERED=$(echo "$RESPONSE" | grep -o '"triggered":[^,]*' | cut -d':' -f2)
+
+          if [ "$TRIGGERED" = "true" ]; then
+            MESSAGE="🚨 ALERTA TESOURO DIRETO 🚨%0AIPCA+ 2035 atingiu a taxa alvo!"
+            
+            curl -s -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage" \
+              -d chat_id=${{ secrets.TELEGRAM_CHAT_ID }} \
+              -d text="$MESSAGE"
+          else
+            echo "Nenhum alerta disparado."
+          fi
