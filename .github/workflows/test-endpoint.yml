@@ -1,6 +1,9 @@
 name: Test Supabase Endpoint
 
 on:
+  schedule:
+    # Keep the monitor running automatically; workflow_dispatch is only for ad-hoc checks.
+    - cron: "0 * * * *"
   workflow_dispatch:  # Permite rodar manualmente no GitHub
 
 jobs:
