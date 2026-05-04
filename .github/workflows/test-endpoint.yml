@@ -1,30 +1,43 @@
-name: Test Supabase Endpoint
+name: Tesouro Direto Monitor
 
 on:
-  workflow_dispatch:  # Permite rodar manualmente no GitHub
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
 
 jobs:
-  test:
+  check-rates:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Call Supabase Edge Function
+      - name: Check rates and send alerts
+        env:
+          CHECK_RATES_ENDPOINT: ${{ secrets.CHECK_RATES_API_TOKEN }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          RESPONSE=$(curl -s -X POST \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+          set -euo pipefail
+
+          RESPONSE=$(curl --fail-with-body -sS -X POST "$CHECK_RATES_ENDPOINT" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             -H "Content-Type: application/json" \
-            ${{ secrets.CHECK_RATES_API_TOKEN }} \
             -d '{}')
 
           echo "Resposta completa:"
           echo "$RESPONSE"
 
-          # Parse simples para ver se triggered (jq já vem instalado no runner)
           TRIGGERED=$(echo "$RESPONSE" | jq -r '.triggered // false')
 
           if [ "$TRIGGERED" = "true" ]; then
             echo "ALERTA DISPARADO! Mensagens:"
-            echo "$RESPONSE" | jq -r '.messages[]'
+            echo "$RESPONSE" | jq -r '.messages[]?'
+
+            echo "$RESPONSE" | jq -r '.messages[]?' | while IFS= read -r MESSAGE; do
+              curl --fail-with-body -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+                -d chat_id="$TELEGRAM_CHAT_ID" \
+                --data-urlencode text="$MESSAGE"
+            done
           else
             echo "Nenhum alerta disparado."
           fi
