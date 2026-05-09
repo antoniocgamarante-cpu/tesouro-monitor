@@ -1,19 +1,21 @@
-name: Test Supabase Endpoint
+name: Tesouro Direto Monitor
 
 on:
-  workflow_dispatch:  # Permite rodar manualmente no GitHub
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
 
 jobs:
-  test:
+  check-rates:
     runs-on: ubuntu-latest
 
     steps:
       - name: Call Supabase Edge Function
         run: |
-          RESPONSE=$(curl -s -X POST \
+          RESPONSE=$(curl --fail-with-body --show-error --silent -X POST \
             -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
             -H "Content-Type: application/json" \
-            ${{ secrets.CHECK_RATES_API_TOKEN }} \
+            "https://xxwjzvlfotkkzntkicpk.supabase.co/functions/v1/check-alerts" \
             -d '{}')
 
           echo "Resposta completa:"
