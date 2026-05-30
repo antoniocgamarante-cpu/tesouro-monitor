@@ -1,6 +1,8 @@
 name: Test Supabase Endpoint
 
 on:
+  schedule:
+    - cron: "0 * * * *"
   workflow_dispatch:  # Permite rodar manualmente no GitHub
 
 jobs:
@@ -9,22 +11,33 @@ jobs:
 
     steps:
       - name: Call Supabase Edge Function
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          CHECK_RATES_ENDPOINT_URL: ${{ vars.CHECK_RATES_ENDPOINT_URL || 'https://xxwjzvlfotkkzntkicpk.supabase.co/functions/v1/check-alerts' }}
         run: |
-          RESPONSE=$(curl -s -X POST \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Content-Type: application/json" \
-            ${{ secrets.CHECK_RATES_API_TOKEN }} \
-            -d '{}')
+          set -euo pipefail
+
+          if [ -z "${SUPABASE_ANON_KEY:-}" ]; then
+            echo "SUPABASE_ANON_KEY secret is required." >&2
+            exit 1
+          fi
+
+          RESPONSE=$(curl --fail-with-body --show-error --silent --location --request POST \
+            --header "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            --header "Content-Type: application/json" \
+            --data '{}' \
+            "${CHECK_RATES_ENDPOINT_URL}")
 
           echo "Resposta completa:"
           echo "$RESPONSE"
 
           # Parse simples para ver se triggered (jq já vem instalado no runner)
+          echo "$RESPONSE" | jq -e . > /dev/null
           TRIGGERED=$(echo "$RESPONSE" | jq -r '.triggered // false')
 
           if [ "$TRIGGERED" = "true" ]; then
             echo "ALERTA DISPARADO! Mensagens:"
-            echo "$RESPONSE" | jq -r '.messages[]'
+            echo "$RESPONSE" | jq -r '.messages[]?'
           else
             echo "Nenhum alerta disparado."
           fi
