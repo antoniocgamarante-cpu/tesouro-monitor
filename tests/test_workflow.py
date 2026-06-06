@@ -95,6 +95,62 @@ class WorkflowTest(unittest.TestCase):
             self.assertIn(DEFAULT_ENDPOINT, curl_args)
             self.assertIn("Authorization: Bearer anon-secret", curl_args)
 
+    def test_run_script_uses_custom_endpoint_when_no_alert_is_triggered(self):
+        script = extract_run_script()
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            calls_path = temp_path / "curl.calls"
+            curl_path = temp_path / "curl"
+            jq_path = temp_path / "jq"
+
+            curl_path.write_text(
+                textwrap.dedent(
+                    f"""\
+                    #!/bin/sh
+                    printf '%s\\n' "$@" > "{calls_path}"
+                    printf '%s\\n' '{{"triggered":false,"messages":["ignored"]}}'
+                    """
+                )
+            )
+            jq_path.write_text(
+                textwrap.dedent(
+                    """\
+                    #!/bin/sh
+                    input=$(cat)
+                    case "$*" in
+                      *".triggered // false"*) printf '%s\n' false ;;
+                      *".messages[]?"*) printf '%s\n' ignored ;;
+                      *) printf 'unexpected jq query: %s\n' "$*" >&2; exit 2 ;;
+                    esac
+                    """
+                )
+            )
+            curl_path.chmod(curl_path.stat().st_mode | stat.S_IXUSR)
+            jq_path.chmod(jq_path.stat().st_mode | stat.S_IXUSR)
+
+            env = {
+                **os.environ,
+                "PATH": f"{temp_path}{os.pathsep}{os.environ['PATH']}",
+                "SUPABASE_ANON_KEY": "anon-secret",
+                "CHECK_RATES_ENDPOINT_URL": "https://example.test/functions/v1/check-alerts",
+            }
+
+            result = subprocess.run(
+                ["bash", "-c", script],
+                env=env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Nenhum alerta disparado.", result.stdout)
+            self.assertNotIn("ALERTA DISPARADO!", result.stdout)
+            curl_args = calls_path.read_text()
+            self.assertIn("https://example.test/functions/v1/check-alerts", curl_args)
+            self.assertNotIn(DEFAULT_ENDPOINT, curl_args)
+
     def test_run_script_fails_before_curl_when_supabase_secret_is_missing(self):
         script = extract_run_script()
 
